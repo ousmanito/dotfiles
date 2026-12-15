@@ -1,5 +1,5 @@
-name: desc
-root: ~/dev/desc
+name: mobius
+root: ~/dev/mobius/
 tmux_options: -f ~/.tmux.conf
 tmux_detached: false
 on_project_first_start: docker compose up -d

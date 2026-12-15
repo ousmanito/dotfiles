@@ -92,7 +92,7 @@ return {
 
     local servers = {
       -- Python
-      basedpyright = {},
+      ty = {},
       -- Node
       vtsls = {},
       prettierd = {},

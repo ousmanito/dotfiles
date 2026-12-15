@@ -156,10 +156,10 @@ include /etc/sway/config-vars.d/*
     bindsym $mod+f fullscreen
 
     # Toggle the current focus between tiling and floating mode
-    bindsym $mod+Shift+space floating toggle
+    bindsym $mod+Shift+n floating toggle
 
     # Swap focus between the tiling area and the floating area
-    bindsym $mod+space focus mode_toggle
+    bindsym $mod+n focus mode_toggle
 
     # Move focus to the parent container
     bindsym $mod+a focus parent
@@ -275,7 +275,7 @@ bindsym XF86MonBrightnessUp exec brightnessctl set +10%
 bindsym XF86MonBrightnessDown exec brightnessctl set 10%-
 
 # Open Term from scratchpad
-bindsym $mod+t exec swaymsg \
+bindsym $mod+Space exec swaymsg \
     '[app_id="scratchpad-term"] scratchpad show' || exec alacritty --class scratchpad-term -e tmux
 
 # Open DevTools in scratchpad
