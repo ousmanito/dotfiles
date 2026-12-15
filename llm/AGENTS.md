@@ -14,7 +14,19 @@ This harness provides reusable development principles, standards, workflows, and
 - **Transparency:** Explicitly communicate assumptions, limitations, and verification results.
 - **Project awareness:** Understand the existing architecture and conventions before making changes.
 
-## Context Loading
+## Harness Context
+
+The shared development harness is located at
+`~/.config/llm/`.
+
+All harness-relative paths must be resolved from
+this directory, not from the current working
+directory.
+
+Load additional context only when relevant
+to the current task.
+
+## Context Routing
 
 Load additional resources only when relevant to the current task.
 
