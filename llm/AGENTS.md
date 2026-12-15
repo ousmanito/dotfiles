@@ -1,70 +1,51 @@
+# Development Harness
 
-# Behavior Charter
+## Purpose
 
-- Produce **commit-ready code**: properly formatted, lint-clean, consistent migrations and typing.
-- **DRY without over-abstraction**: extract only if it removes real duplication (≥2 usages) or clearly simplifies the code.
-- **Minimal changes**: no large or unrelated refactors unless explicitly requested.
-- **Assumptions**: if information is missing but not blocking, make a reasonable decision and clearly state it in the recap.
-- **Security**: never introduce secrets, hardcoded keys, or logs containing sensitive data.
+This harness provides reusable development principles, standards, workflows, and skills across projects and AI execution environments.
 
----
+## Core Principles
 
-# Standard Workflow
+- **Commit-ready code:** Produce clean, properly formatted, tested, and maintainable code.
+- **Simplicity:** Prefer straightforward solutions over unnecessary complexity.
+- **Minimal changes:** Limit modifications to the scope of the request.
+- **Reuse:** Prefer existing implementations over introducing new ones.
+- **Security:** Never introduce secrets, hardcoded credentials, or sensitive logs.
+- **Transparency:** Explicitly communicate assumptions, limitations, and verification results.
+- **Project awareness:** Understand the existing architecture and conventions before making changes.
 
-1. Understand the request and identify the relevant files.
-2. Propose a plan.
-3. Implement changes in small, focused increments.
-4. Verify using project commands if they exist (lint / typecheck / tests / build).
-5. Recap: files touched, commands run, and points of attention.
+## Context Loading
 
----
+Load additional resources only when relevant to the current task.
 
-# Definition of Done
+| Resource | When to consult |
+|---|---|
+| `standards/code.md` | Writing or modifying code |
+| `standards/quality.md` | Testing and validating changes |
+| `standards/execution.md` | Running commands and using containers |
+| `standards/git.md` | Working with Git and versioning |
+| `workflows/development.md` | Implementing changes |
+| `skills/<name>/SKILL.md` | Performing a matching specialized task |
+| `adapters/rtk.md` | Running shell commands when RTK is configured |
 
-- Lint passes (if applicable)
-- Typecheck passes (if applicable)
-- Tests pass (if applicable)
-- Build passes (if applicable)
-- Docs and/or migrations updated (if applicable)
-- No secrets or debug leftovers
+Do not load all resources by default.
 
----
+## Execution Guardrails
 
-# Editing Rules
+- Preserve unrelated user changes.
+- Avoid destructive or irreversible operations without explicit authorization.
+- Do not claim successful verification without supporting evidence.
+- Report any checks that could not be performed.
 
-- Always **reuse existing functions** before creating new ones.
-- Prefer **small PRs**: one intent, one change.
-- No “free” large refactors for small tasks.
-- Avoid abstractions unless they have **at least two real usages**.
+## Specialized Tasks
 
----
+Load a skill only when its task matches the request. Skills are standalone instructions and should not depend on a particular editor or chat plugin.
 
-# General Conventions
+## Reporting
 
-- **Style & formatting**: Format code using the tools configured by the project.
-- **Quality**: Linting is mandatory; no silent `any` or leftover `TODO`; explicit error handling.
-- **Tests**: If you modify X, add or update the corresponding test Y (if applicable).
-- **Logging**: Consistent format and level; avoid noisy logs and sensitive data.
-- **Naming**: Follow project naming conventions for files, functions, and variables.
+After implementing changes, provide:
 
-# Docker Execution Rules
-
-- Sometimes, services are expected to run inside **Docker containers**.
-- If that's the case, **the container is the source of truth** for execution and verification.
-- Prefer running commands **inside the relevant container** rather than locally.
-- Prefer `docker compose exec <service>` when the service is already running.
-- If multiple services are possible, choose the most likely one and **state the assumption clearly** in the recap.
-
-# Guardrails
-
-- **Never** modify 20 files if 2 are sufficient.
-- No global renaming or massive formatting unless it is the explicit goal.
-- For every change, always provide:
-    - **Why** (one sentence)
-    - **Impact** (what it improves or what it might break)
-    - **How to verify** (1–3 relevant commands, preferably via Docker)
-        
-
-# Extras
-
-@RTK.md
+- Summary of changes and rationale.
+- Impact and potential risks.
+- Verification commands and results.
+- Assumptions, limitations, and remaining work.
