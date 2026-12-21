@@ -34,11 +34,15 @@ This file extends the global development harness. Document only what is specific
 
 <!-- dev-harness: document only constraints that differ from or extend the global harness. Remove this section if there are none. -->
 
-## Company Context
+## Company Harness Context
 
-<!-- dev-harness: . -->
+<!-- dev-harness: optionnal section. -->
 
-Shared context root: ~/.config/euris/docs/
+The company shared context is located at ~/.config/euris/docs.
+
+All harness-relative paths must be resolved from this directory, not from the current working directory.
+
+Load additional context only when relevant to the current task.
 
 Consult the following resources when relevant:
 
