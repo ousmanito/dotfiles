@@ -164,6 +164,11 @@ if [[ -d "$HOME/.config/llm/skills" ]]; then
     link_path "$skill" "$HOME/.claude/skills/$name"
   done
 fi
+
+# Project harness CLI
+link_path \
+  "$HOME/.config/llm/skills/dev-harness/scripts/dev-harness.sh" \
+  "$HOME/.local/bin/dev-harness"
 }
 
 install_oh_my_zsh() {
