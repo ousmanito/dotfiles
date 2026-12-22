@@ -6,7 +6,7 @@ set -Eeuo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd)"
 TEMPLATES_DIR="$(dirname -- "$SCRIPT_DIR")/templates"
-MARKER='<!-- dev-harness:'
+MARKER='<!-- project-harness:'
 
 COMMAND=""
 MODE=""
@@ -15,14 +15,18 @@ LEVEL=""
 PROJECT_NAME=""
 DRY_RUN=0
 ADOPT_CLAUDE=0
+PLANNING=0
+CONTEXT_NAMES=()
+CONTEXT_SOURCES=()
 CONFLICTS=0
 ISSUES=0
 
 usage() {
   cat <<'EOF'
 Usage:
-  dev-harness new   [--dir DIR] [--level LEVEL] [--name NAME] [--adopt-claude] [--dry-run]
-  dev-harness check [--dir DIR] [--level LEVEL]
+  project-harness new   [--dir DIR] [--level LEVEL] [--name NAME] [--adopt-claude]
+                    [--context NAME=PATH]... [--planning] [--dry-run]
+  project-harness check [--dir DIR] [--level LEVEL]
 
 Commands:
   new     Create the missing harness resources for LEVEL. Existing files are
@@ -36,6 +40,10 @@ Options:
                    (new: default minimal; check: default detected)
   --name NAME      Project name written to AGENTS.md (default: directory name)
   --adopt-claude   Move an existing regular CLAUDE.md to AGENTS.md, then link it
+  --context NAME=PATH
+                   Link the external directory PATH as .agents/context/NAME and
+                   route it in a new AGENTS.md (repeatable)
+  --planning       Add .agents/planning/ (roadmap, backlog, plans)
   --dry-run        Show what new would change without writing
   -h, --help       Show this help
 
@@ -44,7 +52,7 @@ EOF
 }
 
 die() {
-  echo "dev-harness: $*" >&2
+  echo "project-harness: $*" >&2
   exit 2
 }
 
@@ -55,6 +63,22 @@ level_rank() {
     advanced) echo 3 ;;
     *) return 1 ;;
   esac
+}
+
+# add_context NAME=PATH — register an external context directory.
+add_context() {
+  local name="${1%%=*}" source="${1#*=}" existing
+  [[ "$1" == *=* && -n "$source" ]] || die "invalid context: $1 (expected NAME=PATH)"
+  [[ "$name" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "invalid context name: $name"
+  for existing in "${CONTEXT_NAMES[@]}"; do
+    [[ "$existing" != "$name" ]] || die "duplicate context name: $name"
+  done
+  # Not every shell expands the tilde in NAME=~/path.
+  if [[ "$source" == "~/"* ]]; then source="$HOME/${source:2}"; fi
+  [[ -d "$source" ]] || die "context source is not a directory: $source"
+  CONTEXT_NAMES+=("$name")
+  # Keep symlinks unresolved so the link follows a stable path such as ~/.config.
+  CONTEXT_SOURCES+=("$(realpath -s -- "$source")")
 }
 
 parse_args() {
@@ -72,6 +96,8 @@ parse_args() {
       --level) (( $# > 1 )) || die "--level requires a value"; LEVEL="$2"; shift ;;
       --name) (( $# > 1 )) || die "--name requires a value"; PROJECT_NAME="$2"; shift ;;
       --adopt-claude) ADOPT_CLAUDE=1 ;;
+      --context) (( $# > 1 )) || die "--context requires a value"; add_context "$2"; shift ;;
+      --planning) PLANNING=1 ;;
       --dry-run) DRY_RUN=1 ;;
       -h|--help) usage; exit 0 ;;
       *) die "unknown option: $1 (see --help)" ;;
@@ -82,8 +108,8 @@ parse_args() {
   if [[ -n "$LEVEL" ]]; then
     level_rank "$LEVEL" >/dev/null || die "invalid level: $LEVEL (minimal | standard | advanced)"
   fi
-  if [[ "$COMMAND" == check ]] && (( DRY_RUN || ADOPT_CLAUDE || ${#PROJECT_NAME} )); then
-    die "--dry-run, --adopt-claude and --name apply to new only"
+  if [[ "$COMMAND" == check ]] && (( DRY_RUN || ADOPT_CLAUDE || PLANNING || ${#CONTEXT_NAMES[@]} || ${#PROJECT_NAME} )); then
+    die "--dry-run, --adopt-claude, --context, --planning and --name apply to new only"
   fi
 
   if [[ "$COMMAND" == check ]]; then
@@ -180,11 +206,42 @@ render_template() {
 
 render_agents() {
   # Values pass through ENVIRON because awk -v would interpret backslash escapes.
-  DH_NAME="$PROJECT_NAME" DH_ROUTING="$TEMPLATES_DIR/routing/$LEVEL.md" awk '
-    BEGIN { name = ENVIRON["DH_NAME"]; routing = ENVIRON["DH_ROUTING"] }
+  PH_NAME="$PROJECT_NAME" PH_ROUTING="$TEMPLATES_DIR/routing/$LEVEL.md" \
+  PH_PLANNING="$PLANNING" PH_PLANNING_TEMPLATE="$TEMPLATES_DIR/planning-section.md" \
+  PH_CONTEXTS="${CONTEXT_NAMES[*]}" PH_CONTEXT_TEMPLATE="$TEMPLATES_DIR/additional-context.md" awk '
+    BEGIN {
+      name = ENVIRON["PH_NAME"]
+      routing = ENVIRON["PH_ROUTING"]
+      planning = ENVIRON["PH_PLANNING"]
+      planning_template = ENVIRON["PH_PLANNING_TEMPLATE"]
+      context_template = ENVIRON["PH_CONTEXT_TEMPLATE"]
+      context_count = split(ENVIRON["PH_CONTEXTS"], contexts, " ")
+    }
     $0 == "{{CONTEXT_ROUTING}}" {
       while ((getline line < routing) > 0) print line
       close(routing)
+      next
+    }
+    $0 == "{{PLANNING}}" {
+      if (planning != 1) next
+      while ((getline line < planning_template) > 0) print line
+      close(planning_template)
+      print ""
+      next
+    }
+    $0 == "{{ADDITIONAL_CONTEXT}}" {
+      if (!context_count) next
+      while ((getline line < context_template) > 0) {
+        if (index(line, "{{CONTEXT_NAME}}") == 0) { print line; continue }
+        # Lines naming a context are repeated for each one.
+        for (c = 1; c <= context_count; c++) {
+          row = line
+          gsub(/[{][{]CONTEXT_NAME[}][}]/, contexts[c], row)
+          print row
+        }
+      }
+      close(context_template)
+      print ""
       next
     }
     {
@@ -221,14 +278,26 @@ ensure_entry_point() {
   ensure_link CLAUDE.md AGENTS.md
 }
 
+# Links in .agents/context/ are additional contexts, available at any level.
+has_project_context() {
+  [[ -d "$ROOT/.agents/context" ]] || return 1
+  [[ -n "$(find "$ROOT/.agents/context" -mindepth 1 -maxdepth 1 ! -type l ! -name .gitkeep -print -quit)" ]]
+}
+
 detect_level() {
-  if [[ -d "$ROOT/.agents/context" || -d "$ROOT/.agents/standards" || -d "$ROOT/.agents/workflows" ]]; then
+  if [[ -d "$ROOT/.agents/standards" || -d "$ROOT/.agents/workflows" ]] || has_project_context; then
     echo advanced
   elif [[ -e "$ROOT/docs/architecture.md" || -e "$ROOT/docs/development.md" || -d "$ROOT/.agents/skills" ]]; then
     echo standard
   else
     echo minimal
   fi
+}
+
+# Planning is optional and independent of the level; check detects it.
+uses_planning() {
+  (( PLANNING )) || [[ -d "$ROOT/.agents/planning" ]] ||
+    { [[ -f "$ROOT/AGENTS.md" ]] && grep -qF -- '.agents/planning/' "$ROOT/AGENTS.md"; }
 }
 
 # Resources that must appear in the AGENTS.md routing table for a level.
@@ -251,9 +320,18 @@ report_routing() {
   done < <(routed_resources)
 }
 
+report_planning() {
+  [[ -f "$ROOT/AGENTS.md" ]] && uses_planning || return 0
+  if ! grep -qF -- '.agents/planning/' "$ROOT/AGENTS.md"; then
+    say "Unrouted:" ".agents/planning/ (add a Planning section to AGENTS.md)"
+    if [[ "$MODE" == check ]]; then ISSUES=$((ISSUES + 1)); fi
+  fi
+}
+
 report_markers() {
   local rel count
-  for rel in AGENTS.md docs/architecture.md docs/development.md; do
+  for rel in AGENTS.md docs/architecture.md docs/development.md \
+    .agents/planning/roadmap.md .agents/planning/backlog.md; do
     [[ -f "$ROOT/$rel" ]] || continue
     count="$(grep -cF -- "$MARKER" "$ROOT/$rel" || true)"
     if (( count > 0 )); then
@@ -264,11 +342,52 @@ report_markers() {
   return 0
 }
 
+# Compare the linked contexts with those referenced in AGENTS.md.
+report_contexts() {
+  local agents="$ROOT/AGENTS.md" path name rel
+  local names=("${CONTEXT_NAMES[@]}")
+
+  for path in "$ROOT"/.agents/context/*; do
+    [[ -L "$path" ]] || continue
+    name="${path##*/}"
+    if [[ ! -e "$path" ]]; then
+      conflict ".agents/context/$name" "broken symlink to $(readlink -- "$path")"
+    elif [[ -d "$path" && " ${names[*]} " != *" $name "* ]]; then
+      names+=("$name")
+    fi
+  done
+
+  [[ -f "$agents" ]] || return 0
+  for name in "${names[@]}"; do
+    rel=".agents/context/$name/"
+    if ! grep -qF -- "$rel" "$agents"; then
+      say "Unrouted:" "$rel (add it to the Additional Context table in AGENTS.md)"
+      if [[ "$MODE" == check ]]; then ISSUES=$((ISSUES + 1)); fi
+    fi
+  done
+
+  [[ "$MODE" == check ]] || return 0
+  while IFS= read -r rel; do
+    path="$ROOT/${rel%/}"
+    if [[ ! -e "$path" && ! -L "$path" ]]; then missing "$rel (referenced in AGENTS.md)"; fi
+  done < <(grep -oE '\.agents/context/[A-Za-z0-9][A-Za-z0-9._-]*/' "$agents" | sort -u)
+}
+
 apply_level() {
-  local rank
+  local rank i
   rank="$(level_rank "$LEVEL")"
 
   ensure_entry_point
+
+  for i in "${!CONTEXT_NAMES[@]}"; do
+    ensure_link ".agents/context/${CONTEXT_NAMES[i]}" "${CONTEXT_SOURCES[i]}"
+  done
+
+  if uses_planning; then
+    ensure_file .agents/planning/roadmap.md render_template planning/roadmap.md
+    ensure_file .agents/planning/backlog.md render_template planning/backlog.md
+    ensure_dir .agents/planning/plans
+  fi
 
   if (( rank >= 2 )); then
     ensure_file docs/architecture.md render_template docs/architecture.md
@@ -319,6 +438,8 @@ main() {
   apply_level
   report_routing
   report_markers
+  report_contexts
+  report_planning
 
   echo
   if (( CONFLICTS || ISSUES )); then
@@ -328,7 +449,7 @@ main() {
   if [[ "$MODE" == check ]]; then
     echo "Harness check passed."
   else
-    echo "${MODE^} complete. Fill the <!-- dev-harness: ... --> markers with project-specific context."
+    echo "${MODE^} complete. Fill the <!-- project-harness: ... --> markers with project-specific context."
   fi
 }
 

@@ -167,8 +167,8 @@ fi
 
 # Project harness CLI
 link_path \
-  "$HOME/.config/llm/skills/dev-harness/scripts/dev-harness.sh" \
-  "$HOME/.local/bin/dev-harness"
+  "$HOME/.config/llm/skills/project-harness/scripts/project-harness.sh" \
+  "$HOME/.local/bin/project-harness"
 }
 
 install_oh_my_zsh() {
