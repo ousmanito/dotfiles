@@ -1,5 +1,5 @@
 name: mobius
-root: ~/dev/mobius/
+root: ~/dev/euris/apps/mobius/
 tmux_options: -f ~/.tmux.conf
 tmux_detached: false
 on_project_first_start: docker compose up -d

@@ -1,5 +1,5 @@
 name: cs_dare
-root: ~/dev/cs_dare_main/
+root: ~/dev/euris/apps/cs_dare/
 tmux_options: -f ~/.tmux.conf
 tmux_detached: false
 on_project_first_start: docker compose up -d nifi nifi-registry
