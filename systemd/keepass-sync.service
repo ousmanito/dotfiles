@@ -1,0 +1,9 @@
+[Unit]
+Description=Synchronisation de la base KeePass avec Google Drive
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/keepass-sync/config.env
+ExecStart=%h/.local/bin/keepass-sync

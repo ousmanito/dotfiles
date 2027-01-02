@@ -4,7 +4,7 @@ set -Eeuo pipefail
 
 DOTFILES_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 BACKUP_DIR="$HOME/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)"
-COMPONENTS=(sway ide terminal tmuxinator llm oh-my-zsh fonts)
+COMPONENTS=(sway ide terminal tmuxinator llm oh-my-zsh fonts systemd)
 MODE=install
 
 usage() {
@@ -14,17 +14,36 @@ usage() {
 
 parse_args() {
   local -a selected=()
-  while (( $# )); do
+  while (($#)); do
     case "$1" in
-      --check) [[ "$MODE" == install ]] || { echo "Choose only one mode" >&2; return 2; }; MODE=check ;;
-      --dry-run) [[ "$MODE" == install ]] || { echo "Choose only one mode" >&2; return 2; }; MODE=dry-run ;;
-      -h|--help) usage; exit 0 ;;
-      --*) echo "Unknown option: $1" >&2; usage >&2; return 2 ;;
-      *) selected+=("$1") ;;
+    --check)
+      [[ "$MODE" == install ]] || {
+        echo "Choose only one mode" >&2
+        return 2
+      }
+      MODE=check
+      ;;
+    --dry-run)
+      [[ "$MODE" == install ]] || {
+        echo "Choose only one mode" >&2
+        return 2
+      }
+      MODE=dry-run
+      ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    --*)
+      echo "Unknown option: $1" >&2
+      usage >&2
+      return 2
+      ;;
+    *) selected+=("$1") ;;
     esac
     shift
   done
-  if (( ${#selected[@]} )); then
+  if ((${#selected[@]})); then
     set -- "${selected[@]}"
   else
     set -- "${COMPONENTS[@]}"
@@ -43,7 +62,7 @@ backup_target() {
   echo "Backed up: $target -> $backup"
 }
 
-link_path() {
+link() {
   local source="$1"
   local target="$2"
 
@@ -91,128 +110,150 @@ link_path() {
 }
 
 install_sway() {
-# Sway desktop configuration
-link_path \
-  "$DOTFILES_DIR/mako" \
-  "$HOME/.config/mako"
+  # Sway desktop configuration
+  link \
+    "$DOTFILES_DIR/mako" \
+    "$HOME/.config/mako"
 
-link_path \
-  "$DOTFILES_DIR/sway" \
-  "$HOME/.config/sway"
+  link \
+    "$DOTFILES_DIR/sway" \
+    "$HOME/.config/sway"
 
-link_path \
-  "$DOTFILES_DIR/waybar" \
-  "$HOME/.config/waybar"
+  link \
+    "$DOTFILES_DIR/waybar" \
+    "$HOME/.config/waybar"
 
-link_path \
-  "$DOTFILES_DIR/fuzzel" \
-  "$HOME/.config/fuzzel"
+  link \
+    "$DOTFILES_DIR/fuzzel" \
+    "$HOME/.config/fuzzel"
 }
 
 install_ide() {
-link_path \
-  "$DOTFILES_DIR/neovim" \
-  "$HOME/.config/nvim"
+  link \
+    "$DOTFILES_DIR/neovim" \
+    "$HOME/.config/nvim"
 }
 
 install_terminal() {
-# Terminal and shell configuration
-link_path \
-  "$DOTFILES_DIR/alacritty" \
-  "$HOME/.config/alacritty"
+  # Terminal and shell configuration
+  link \
+    "$DOTFILES_DIR/alacritty" \
+    "$HOME/.config/alacritty"
 
-link_path \
-  "$DOTFILES_DIR/tmux/.tmux.conf" \
-  "$HOME/.tmux.conf"
+  link \
+    "$DOTFILES_DIR/tmux/.tmux.conf" \
+    "$HOME/.tmux.conf"
 
-link_path \
-  "$DOTFILES_DIR/zsh/.zshrc" \
-  "$HOME/.zshrc"
+  link \
+    "$DOTFILES_DIR/zsh/.zshrc" \
+    "$HOME/.zshrc"
 }
 
 install_tmuxinator() {
-# Tmuxinator projects
-link_path \
-  "$DOTFILES_DIR/tmuxinator" \
-  "$HOME/.config/tmuxinator"
+  # Tmuxinator projects
+  link \
+    "$DOTFILES_DIR/tmuxinator" \
+    "$HOME/.config/tmuxinator"
 }
 
 install_llm() {
-# Shared Coding Harness
-link_path \
-  "$DOTFILES_DIR/llm" \
-  "$HOME/.config/llm"
+  # Shared Coding Harness
+  link \
+    "$DOTFILES_DIR/llm" \
+    "$HOME/.config/llm"
 
-# Codex Entry Point
-link_path \
-  "$HOME/.config/llm/AGENTS.md" \
-  "$HOME/.codex/AGENTS.md"
+  # Codex Entry Point
+  link \
+    "$HOME/.config/llm/AGENTS.md" \
+    "$HOME/.codex/AGENTS.md"
 
-# Claude Code Entry Point
-link_path \
-  "$HOME/.config/llm/AGENTS.md" \
-  "$HOME/.claude/CLAUDE.md"
+  # Claude Code Entry Point
+  link \
+    "$HOME/.config/llm/AGENTS.md" \
+    "$HOME/.claude/CLAUDE.md"
 
-# Install Agent Skills
-if [[ -d "$HOME/.config/llm/skills" ]]; then
-  for skill in "$HOME/.config/llm/skills/"*/; do
-    [[ -d "$skill" ]] || continue
+  # Install Agent Skills
+  if [[ -d "$HOME/.config/llm/skills" ]]; then
+    for skill in "$HOME/.config/llm/skills/"*/; do
+      [[ -d "$skill" ]] || continue
 
-    name=$(basename "$skill")
+      name=$(basename "$skill")
 
-    link_path "$skill" "$HOME/.agents/skills/$name"
-    link_path "$skill" "$HOME/.claude/skills/$name"
-  done
-fi
+      link "$skill" "$HOME/.agents/skills/$name"
+      link "$skill" "$HOME/.claude/skills/$name"
+    done
+  fi
 
-# Project harness CLI
-link_path \
-  "$HOME/.config/llm/skills/project-harness/scripts/project-harness.sh" \
-  "$HOME/.local/bin/project-harness"
+  # Project harness CLI
+  link \
+    "$HOME/.config/llm/skills/project-harness/scripts/project-harness.sh" \
+    "$HOME/.local/bin/project-harness"
 }
 
 install_oh_my_zsh() {
-# Oh My Zsh custom content
-if [[ -d "$HOME/.oh-my-zsh" ]]; then
-  link_path \
-    "$DOTFILES_DIR/oh-my-zsh/custom" \
-    "$HOME/.oh-my-zsh/custom"
+  # Oh My Zsh custom content
+  if [[ -d "$HOME/.oh-my-zsh" ]]; then
+    link \
+      "$DOTFILES_DIR/oh-my-zsh/custom" \
+      "$HOME/.oh-my-zsh/custom"
 
-  link_path \
-    "$DOTFILES_DIR/oh-my-zsh/themes" \
-    "$HOME/.oh-my-zsh/themes"
+    link \
+      "$DOTFILES_DIR/oh-my-zsh/themes" \
+      "$HOME/.oh-my-zsh/themes"
 
-  link_path \
-    "$DOTFILES_DIR/oh-my-zsh/completions" \
-    "$HOME/.oh-my-zsh/completions"
-else
-  echo "Oh My Zsh is not installed; skipping Oh My Zsh links"
-fi
+    link \
+      "$DOTFILES_DIR/oh-my-zsh/completions" \
+      "$HOME/.oh-my-zsh/completions"
+  else
+    echo "Oh My Zsh is not installed; skipping Oh My Zsh links"
+  fi
 }
 
 install_fonts() {
-# Fonts
-link_path \
-  "$DOTFILES_DIR/fonts" \
-  "$HOME/.local/share/fonts/dotfiles"
+  # Fonts
+  link \
+    "$DOTFILES_DIR/fonts" \
+    "$HOME/.local/share/fonts/dotfiles"
 
-# Refresh the font cache
-if [[ "$MODE" == install ]] && command -v fc-cache >/dev/null 2>&1; then
-  fc-cache -f "$HOME/.local/share/fonts/dotfiles"
-  echo "Font cache refreshed"
-fi
+  # Refresh the font cache
+  if [[ "$MODE" == install ]] && command -v fc-cache >/dev/null 2>&1; then
+    fc-cache -f "$HOME/.local/share/fonts/dotfiles"
+    echo "Font cache refreshed"
+  fi
+}
+
+install_systemd_units() {
+  link \
+    "$DOTFILES_DIR/systemd/keepass-sync.service" \
+    "$HOME/.config/systemd/user/keepass-sync.service"
+
+  link \
+    "$DOTFILES_DIR/systemd/keepass-sync.timer" \
+    "$HOME/.config/systemd/user/keepass-sync.timer"
+
+  link \
+    "$DOTFILES_DIR/systemd/scripts/keepass-sync.sh" \
+    "$HOME/.local/bin/keepass-sync"
+
+  link \
+    "$DOTFILES_DIR/systemd/obsidian-sync@.service" \
+    "$HOME/.config/systemd/user/obsidian-sync@.service"
 }
 
 install_component() {
   case "$1" in
-    sway) install_sway ;;
-    ide) install_ide ;;
-    terminal) install_terminal ;;
-    tmuxinator) install_tmuxinator ;;
-    llm) install_llm ;;
-    oh-my-zsh) install_oh_my_zsh ;;
-    fonts) install_fonts ;;
-    *) echo "Unknown component: $1" >&2; return 1 ;;
+  sway) install_sway ;;
+  ide) install_ide ;;
+  terminal) install_terminal ;;
+  tmuxinator) install_tmuxinator ;;
+  llm) install_llm ;;
+  oh-my-zsh) install_oh_my_zsh ;;
+  fonts) install_fonts ;;
+  systemd) install_systemd_units ;;
+  *)
+    echo "Unknown component: $1" >&2
+    return 1
+    ;;
   esac
 }
 
